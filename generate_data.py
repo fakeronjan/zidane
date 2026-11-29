@@ -777,3 +777,10 @@ for _s, _days in _dm_all.items():
 with open('docs/data/daily_matchups/index.json', 'w') as f:
     json.dump({'seasons': sorted(_dm_all, reverse=True), 'live_season': _dm_cur}, f, separators=(',', ':'))
 print(f"  {len(_dm_all)} seasons of daily matchups written")
+
+# Rivalries: every Big-5 club pair, all competitions (league, cups, Europe)
+import rivalries
+print("Writing rivalries/...")
+_rv_lg = games_raw[games_raw['competition'].isin(DOMESTIC_LEAGUES)]
+rivalries.build(_dm_all, lambda team, season: team, slug, 'EURO', games=games_raw,
+                clubs=sorted(set(_rv_lg['home_team']) | set(_rv_lg['away_team'])))
