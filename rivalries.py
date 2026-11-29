@@ -286,6 +286,8 @@ def _season_table(meetings, S, display_name, first_season):
                     high[k] += v >= HIGH
                     pool[k].append((w, v))
         n_win = sum(1 for x in ms if x['season'] >= lo)
+        if SPORT == 'EURO':   # the landing page's league filter: leagues they met in, this window
+            r['leagues'] = sorted({x['comp'] for x in ms if x['season'] >= lo and x.get('comp') in LEAGUES})
         r['active'] = n_win >= MIN_MEETINGS.get(SPORT, 1)
         sr = _series(ms)
         big = sum(1 for (s, rd) in sr if rd in CFG['big'])
