@@ -26,9 +26,9 @@ from zidane_rules import points_per_win, HEAD_TO_HEAD_FIRST
 from zidane_seasons import BIG5, league_season_labels
 
 N_SIMS = 10_000
-K = 0.6                    # rating scale (title/relegation calibration, below)
+K = 0.83                   # rating scale (title/relegation calibration, below); 2026-12: 0.6 x the match log-loss refit ratio for the mock-game ratings
 DRAW_LAMBDA = 0.06         # shared-goal rate; reproduces the 25.2% draw rate (2010-26)
-PROMOTED_PRIOR = -0.183    # mean season-end O and D of promoted clubs
+PROMOTED_PRIOR = -0.153    # mean season-end O and D of promoted clubs (2026-12 refit; was -0.183)
 PROMOTED_G0 = 8            # promoted club's own rating weight = gp / (gp + G0)
 # Strength drift SD = DRIFT_SD0 * (share of season left)**DRIFT_K. K and
 # DRIFT_SD0 chosen on all 165 finished league seasons (1993-94 to 2025-26) at
@@ -36,7 +36,7 @@ PROMOTED_G0 = 8            # promoted club's own rating weight = gp / (gp + G0)
 # best title log loss at every checkpoint (1.855 / 1.203 / 0.795 / 0.474) and
 # close to the best relegation Brier (0.131 / 0.094 / 0.072 / 0.054); each
 # metric's own winner was worse on the other.
-DRIFT_SD0, DRIFT_K = 0.15, 0.5
+DRIFT_SD0, DRIFT_K = 0.138, 0.5   # 2026-12 refit (was 0.15)
 
 
 def hfa_for(date):

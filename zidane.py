@@ -121,6 +121,10 @@ DOMESTIC_CUPS = [
 _today = date.today()
 _cur_start = _today.year if _today.month >= 8 else _today.year - 1
 
+# Mock games (2026-12): 20% of a median club's full season of evidence in the window (E_full = 17.84
+# weighted matches). See _solve_wls.
+RIDGE_LAM = 3.568
+
 def _solve_wls(window_df):
     """
     Homebrew weighted-least-squares fakeronjan WLS solver. Replaces rankit.
@@ -159,6 +163,27 @@ def _solve_wls(window_df):
     X[-1, :] = 1.0
     y[-1] = 0.0
     w[-1] = 1.0e8
+
+    # Mock games (2026-12, the fleet's shortened-season damping): RIDGE_LAM mock matches per club that
+    # pull it toward its own league's average in this window, not toward zero (zero-pulling erased most
+    # of the gaps between leagues). Row: r_i - mean(r over club i's league) = 0, weight RIDGE_LAM. League
+    # levels stay where the European matches put them.
+    _lam = RIDGE_LAM
+    if _lam > 0:
+        _L = ['EPL', 'La Liga', 'Ligue 1', 'Serie A', 'Bundesliga']
+        _lg = window_df[window_df['competition'].isin(_L)]
+        _m = pd.concat([_lg[['grouped_date_id', 'home_team', 'competition']].rename(columns={'home_team': 't'}),
+                        _lg[['grouped_date_id', 'away_team', 'competition']].rename(columns={'away_team': 't'})])
+        _team_lg = _m.sort_values('grouped_date_id').groupby('t').competition.last().to_dict()
+        _members = {}
+        for _t, _c in _team_lg.items(): _members.setdefault(_c, []).append(team_idx[_t])
+        P = np.zeros((n_teams, n_teams))
+        for _t, _j in team_idx.items():
+            P[_j, _j] = 1.0
+            _c = _team_lg.get(_t)
+            if _c is not None:
+                for _k in _members[_c]: P[_j, _k] -= 1.0 / len(_members[_c])
+        X = np.vstack([X, P]); y = np.concatenate([y, np.zeros(n_teams)]); w = np.concatenate([w, np.full(n_teams, _lam)])
 
     sqrt_w = np.sqrt(w)
     Xw = X * sqrt_w[:, None]
@@ -236,6 +261,26 @@ def _solve_wls_od(window_df, off_share=0.5, goal_cap=None):
     w[-2] = 1.0e8
     X[-1, n_teams:] = 1.0
     w[-1] = 1.0e8
+
+    # Mock games, offense/defense: the same league pull on attack and on defense.
+    _lam = RIDGE_LAM
+    if _lam > 0:
+        _L = ['EPL', 'La Liga', 'Ligue 1', 'Serie A', 'Bundesliga']
+        _lg = window_df[window_df['competition'].isin(_L)]
+        _m = pd.concat([_lg[['grouped_date_id', 'home_team', 'competition']].rename(columns={'home_team': 't'}),
+                        _lg[['grouped_date_id', 'away_team', 'competition']].rename(columns={'away_team': 't'})])
+        _team_lg = _m.sort_values('grouped_date_id').groupby('t').competition.last().to_dict()
+        _members = {}
+        for _t, _c in _team_lg.items(): _members.setdefault(_c, []).append(team_idx[_t])
+        P = np.zeros((n_teams, n_teams))
+        for _t, _j in team_idx.items():
+            P[_j, _j] = 1.0
+            _c = _team_lg.get(_t)
+            if _c is not None:
+                for _k in _members[_c]: P[_j, _k] -= 1.0 / len(_members[_c])
+        Z = np.zeros_like(P)
+        X = np.vstack([X, np.hstack([P, Z]), np.hstack([Z, P])]); y = np.concatenate([y, np.zeros(2 * n_teams)])
+        w = np.concatenate([w, np.full(2 * n_teams, _lam)])
 
     sqrt_w = np.sqrt(w)
     sol, *_ = np.linalg.lstsq(X * sqrt_w[:, None], y * sqrt_w, rcond=None)
